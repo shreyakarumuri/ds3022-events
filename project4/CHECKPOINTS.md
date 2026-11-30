@@ -5,16 +5,16 @@ Tick them off in your own copy. Add an entry to **PROGRESS.md** (done / next / b
 ## Session 1 · Thu 26 Nov
 
 ### Checkpoint A: key design and stack
-- [ ] The kit is unzipped into `ds3022-events/project4/`, committed and pushed before you change anything
-- [ ] `chalicelib/model.py` docstring: table(s), partition key and sort key **values** for P1, P2 and P3, and the operation (Query or GetItem) for each
-- [ ] `template.yaml` changed to your keys; `python kit/stack.py create` prints `CREATE_COMPLETE`
-- [ ] README "Data model" section drafted (table, keys, one example item per access pattern)
+- [x] The kit is unzipped into `ds3022-events/project4/`, committed and pushed before you change anything
+- [x] `chalicelib/model.py` docstring: table(s), partition key and sort key **values** for P1, P2 and P3, and the operation (Query or GetItem) for each
+- [x] `template.yaml` changed to your keys; `python kit/stack.py create` prints `CREATE_COMPLETE`
+- [x] README "Data model" section drafted (table, keys, one example item per access pattern)
 
 ### Checkpoint B: first events stored
-- [ ] `python kit/local_lambda.py` in the Lambda terminal and `python kit/doors.py normal` in the work terminal: the Lambda terminal shows `REPORT ... status: ok`
-- [ ] `on_file()` reads the file, rejects non-JSON without raising, writes your item(s), logs the file (TODO B1 to B4)
-- [ ] `model.items_for()` written (TODO A2); at least R1 and R2 working
-- [ ] API terminal: `chalice local --stage local --port 8000`: `/files` shows your files; one more route answers (P3 is the quickest)
+- [x] `python kit/local_lambda.py` in the Lambda terminal and `python kit/doors.py normal` in the work terminal: the Lambda terminal shows `REPORT ... status: ok`
+- [x] `on_file()` reads the file, rejects non-JSON without raising, writes your item(s), logs the file (TODO B1 to B4)
+- [x] `model.items_for()` written (TODO A2); at least R1 and R2 working
+- [x] API terminal: `chalice local --stage local --port 8000`: `/files` shows your files; one more route answers (P3 is the quickest)
 
 ## Session 2 · Mon 30 Nov
 

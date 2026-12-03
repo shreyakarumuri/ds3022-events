@@ -1,22 +1,64 @@
-# TODO: your project title
+# Access Events
 
-**Author:** TODO
+**Author:** Shreya Karumuri
 **DS 3022 Data Project 4, Fall 2026**
-
-> There is no interview for this project: this README is where you explain and defend your pipeline. Fill in the title, your name and every italic placeholder, then delete this note. Keep the headings: `kit/check_project.py` looks for them.
 
 ## How to run
 
-_(replace: the exact commands, in order, from a fresh clone of your repository. A classmate will follow them on Thu 03 Dec without asking you. Include the virtual environment, the four terminals (emulator, `kit/stack.py create`, `kit/local_lambda.py`, `chalice local`), uploading files with `kit/doors.py`, the check and the tests:)_
+Fork and clone the repository. 
+Open 4 terminals and start a virtual environment in all of them.
 
 ```bash
+git clone https://github.com/shreyakarumuri/ds3022-events.git
+cd ds3022-events
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+T1 Emulator: In the ds3022-events ternimal run  
+```bash
+moto_server -p 9324
+```
+T3: Work terminal, in project4: create your stack.
+```bash
 cd project4
-python kit/check_project.py
+python kit/stack.py create
+```
+T2: Lambda terminal, in project4, after the stack is created start lambda
+```bash
+cd project4
+python kit/local_lambda.py
+```
+T4: API termibal, inside project4/access-events connect to the API
+```bash
+cd project4/access-events
+chalice local --stage local --port 8000
+```
+In the Work terminal in project 4 run the following to generate a few files, so the cards have data.
+```bash
+python kit/doors.py normal
+```
+
+Then open http://127.0.0.1:8000/files
+Run the check in the work terminal inside project4
+
+```bash
+python kit/check_project.py 
+```
+Run the tests inside of access-events.
+
+```bash
+cd access-events
+pytest -q
 ```
 
 ## Architecture
 
-_(replace: a diagram (an image in docs/ or a text diagram) of reader files → bucket → trigger → `on_file` → your table(s) → routes, plus the error path (retries, dead-letter queue, redrive). Use your own names.)_
+
+![File Diagram](docs/architecture.png)
+
+
 
 ## Data model
 
@@ -30,12 +72,28 @@ _(replace: a diagram (an image in docs/ or a text diagram) of reader files → b
 
 Answer each in 2-4 sentences, in your own words, with your own numbers.
 
-1. **Keys.** _(replace: why these keys answer P1, P2 and P3 without a Scan. What does a write cost (how many items per event), and why is that worth it? Why was the starting key (event_key + access_time) not enough?)_
-2. **Hot partitions.** _(replace: which partition gets the most writes at 08:30 on a Monday? What would you change if the university had 100 times more readers?)_
-3. **Idempotency.** _(replace: what makes two events "the same"? What happens, item by item, on a re-uploaded file, a reader retry and an event repeated inside one file?) Two events are the same if they are the same building, time, and door (the same partition key, sort key, and event ID). On a re-uloaded file the access table replaces the entry and the log file replecaes the log entry for that event id. 
-4. **Data errors vs infrastructure errors.** _(replace: which problems you record and return, which you let raise, and why. Give one example of each from your chaos round.)_
-5. **Time.** _(replace: why you store UTC, what happens to an event at 00:30+01:00, and how late events (card C6) end up on the right day.)_
-6. **Cost and limits.** _(replace: at 1 million events a day in files of 50 events, about how many Lambda invocations a month, and what they cost (use the AWS pricing page; cite it). How many DynamoDB writes does your design make, and what do they cost on demand? When would you stop using Lambda for this?)_
+1. **Keys.** 
+
+    P1: The building-date key answers the question of "Who went into building B on day D, in time order?" without a scan because we can query / read just one partition since that is one building on one day (we look for buillding B on day D). The access time and event id sorting mean the events are unique and in chronilogical order which is what the question requests.
+P2: The User key answers "What are the latest N accesses of person U?" without a scan because we can query / read just one partition since that is one user (we look for user U). The access time and event id sorting mean the events are unique and in chronological order which allows us to find a range of the most recent N accesses.
+P3: The event ID partition key answers "What exactly happened in event E?" without a scan because we can GetItem within one partition for one event (just event E) and that gives us the information about that event.  
+A write costs 3 DynamoDB items per event and it is worth it because it makes retrieving information much faster. 
+The starting key of event_key + access_time was not enough because you would need a scan to get all of the accesses of one building or the most recent accesses by one user because those events would be spread out over different events and times and therefore different partititons. 
+
+3. **Idempotency.**  
+Two events are the same if they are the same event id (and building, user, and time). 
+On a re-uploaded file, the access table replaces the entry for that partition, sort key, combination and the log file replaces the log entry for that event id. No new rows are added.
+For a reader retry, the same occurs - an overwrite.
+For an event repeated inside one file, the events generate the same partition and sort keys as the original event and only one event is kept.
+
+4. **Data errors vs infrastructure errors.** 
+Data errors are problems with the contents of a file, such as an event with an invalid building code (R2). A data error is recorded in file_log with a rejection reason. The function continues processing other valid events without retrying. An infrastructure error is raised because the system cannot complete the processing operation. During the C4 chaos round, I changed the ACCESS_TABLE setting from "access" to "acess", causing a ResourceNotFoundException. The error was allowed to raise so the system could retry processing the file and then eventually give up.
+
+5. **Time.** 
+We store UTC so time-zone. does not matter and times are standardized. This allows use to make comparisons regardsing "before" and "after" accurately.  An event at 00:30+1 becomes an event at 23:30Z the previous day in UTC.
+The date used to organize access records is based on the converted UTC access time, not the file's upload date. This means that even if an event arrives late, it is stored under the correct UTC day.
+
+
 
 ## Chaos round
 
@@ -48,13 +106,78 @@ Answer each in 2-4 sentences, in your own words, with your own numbers.
 
 ## API
 
-_(replace: one example call and a shortened response for each of the five routes, taken from your own running API.)_
+
+One event P3: http://127.0.0.1:8000/events/A01-23-20261102003000-c020
+{
+  "event_id": "A01-23-20261102003000-c020",
+  "building_code": "A01",
+  "building_door_id": "23",
+  "user_identity": "chk1a",
+  "access_time": "2026-11-01T23:30:00Z",
+  "result": "granted"
+}
+
+Building access P1: http://127.0.0.1:8000/buildings/A01/access?date=2026-12-03
+{
+  "building_code": "A01",
+  "date": "2026-12-03",
+  "count": 18,
+  "events": [
+    {
+      "event_id": "A01-28-20261203123718-27c9",
+      "building_code": "A01",
+      "building_door_id": "28",
+      "user_identity": "rz0p",
+      "access_time": "2026-12-03T12:37:18Z",
+      "result": "granted"
+    },
+    {...
+
+After-hours access: http://127.0.0.1:8000/buildings/A01/after-hours?date=2026-12-03
+{
+  "building_code": "A01",
+  "date": "2026-12-03",
+  "count": 0,
+  "events": []
+}
+
+User P2: http://127.0.0.1:8000/users/chk1a/access?limit=3 
+{
+  "user_identity": "chk1a",
+  "count": 3,
+  "events": [
+    {
+      "event_id": "J10-11-20261102231000-c009",
+      "building_code": "J10",
+      "building_door_id": "11",
+      "user_identity": "chk1a",
+      "access_time": "2026-11-02T23:10:00Z",
+      "result": "granted"
+    },...
+
+Files: http://127.0.0.1:8000/files 
+[
+  {
+    "file_key": "uploads/A01-28/20261203T133429-a79f.json",
+    "processed_at": "2026-12-03T13:34:29+00:00",
+    "status": "ok",
+    "valid": 11,
+    "rejected": 0,
+    "reasons": []
+  },...
+
+
+
+
 
 ## Tests
+How to run: From the project folder, run cd access-events and then pytest -q. There are 14 tests.
 
-_(replace: how to run them, how many there are, what they cover (one line per test or group), and one test you made fail on purpose to prove it can fail.)
+What the tests cover: The tests cover validation rules R1–R6, with R5 tested twice (a future access time and a missing time zone). They also test idempotency, every API route, and invalid JSON.
 
- I removed the followig 2 lines:
+The experiment:
+
+I removed the following 2 R3 validation lines:
 if not door.isdigit() or not 10 <= int(door) <= 69:                     
     return None, "R3 door not 10-69"
 
@@ -71,6 +194,8 @@ FAILED tests/test_app.py::test_rules[change2-R3] - AttributeError: 'NoneType' ob
 
 _(replace: about 150 words, first person. What did you learn about event-driven and serverless systems that you did not know before Thu 19 Nov? Compare this pipeline with Project 2 or Project 3: when would you choose each style?)_
 
+I learned that event driven systems rely on triggers to save data rather than running on a schedule. I learned that keys should be designed around questions rather than data. For example, one question may be better answered by partitioning on people and one might be better answered by partitioning on the day. I also learned that these services have different responsibilities: S3 stores the original files, SQS holds notifications, and DynamoDB stores the processed records. Another important lesson was how retries and dead-letter queues help handle failures without requiring the original file to be uploaded again. Project 3 was a constant stream of information whereas this is data arriving in irregular chunks. I would choose the style of project 3 when there is a consist constant flow of information and the style of project 4 when the time of information arrival is more sporadic and unknown. 
+
 ## Acknowledgements
 
-_(replace: everyone who helped you and how (classmates, instructor, online sources), code you reused (for example from s3_lambda/ in this repository), and any AI assistance: what for, and how you checked the result. Write "None" if there is nothing to declare.)_
+I used the code from the session slides and the code pack, compared work with my classmates, and utilized ChatGPT to help explain concepts and troubleshoot errors with terminal commands.

@@ -29,7 +29,7 @@ Tick them off in your own copy. Add an entry to **PROGRESS.md** (done / next / b
 ### Checkpoint E: tests and evidence
 - [x] One test made to fail on purpose (comment out one rule in `validate.py`), the failure noted, the rule put back: 14 passed again
 - [x] Screenshot of the `check_project.py` output in `docs/`
-- [ ] PROGRESS.md entry for Session 2; commit and push
+- [x] PROGRESS.md entry for Session 2; commit and push
 
 ## Session 3 · Thu 03 Dec
 

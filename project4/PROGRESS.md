@@ -19,6 +19,6 @@ Add to the entry at the end of every class, and whenever you stop working. Short
 - Blocked: None
 
 ## Session 3 · Thu 03 Dec
-- Done:
-- Next:
-- Blocked:
+- Done: Readme
+- Next: None
+- Blocked: None
